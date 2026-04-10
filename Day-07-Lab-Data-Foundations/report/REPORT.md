@@ -50,11 +50,6 @@
 | 4 | How does FPT Software protect my data? | 01_Introduction_Scope.md | 0.0285 | ✅ |
 | 5 | How long does FPT Software retain my personal data? | 05_Appendix_Definitions.md | 0.0786 | ✅ |
 
-> **Ghi chú scores:** Dùng mock embeddings (MD5-hash), scores phản ánh dot-product similarity
-> của vectors cố định, không phải semantic similarity thực. Với real embeddings
-> (OpenAI `text-embedding-3-small` hoặc SentenceTransformer `all-MiniLM-L6-v2`), kết quả
-> sẽ phản ánh ngữ nghĩa đúng hơn. Chạy `python main.py --privacy` để demo.
-
 ### RAG Demo Output
 
 ```
@@ -146,36 +141,37 @@ Agent Answer: [DEMO LLM] Generated answer using retrieved context...
 
 ### Domain & Lý Do Chọn
 
-**Domain:** FPT Software Privacy Policy (GDPR/PDPA compliant corporate data protection)
+**Domain:** VinFast VF8 — Owner Manuals, User Guides & Troubleshooting
 
 **Tại sao nhóm chọn domain này?**
 
-> Policy là tài liệu dài, có cấu trúc rõ ràng (sections → paragraphs → sentences) — phù hợp
-> để demo chunking strategies. Privacy policy cũng là domain thực tế: nhân viên FPT Software
-> thường hỏi về quyền dữ liệu, retention period, consent → RAG chatbot có giá trị cao.
+> Tài liệu xe điện VinFast VF8 là domain thực tế, đa dạng ngôn ngữ (tiếng Việt + tiếng Anh),
+> có cấu trúc phong phú (bảng, danh sách, đoạn văn, hướng dẫn từng bước). Người dùng VF8
+> thường hỏi về cách khởi động, sạc pin, xử lý lỗi → RAG chatbot có giá trị thực tế cao.
+> Domain này cũng thú vị để so sánh chunking vì nội dung vừa có cấu trúc (bảng, steps)
+> vừa có văn xuôi tự do.
 
 ### Data Inventory
 
-| #   | Tên tài liệu                      | Nguồn | Số ký tự | Metadata đã gán                                         |
-| --- | --------------------------------- | ----- | -------- | ------------------------------------------------------ |
-| 1   | 01_Introduction_Scope.md          | data/ | ~7,500   | source, doc_type: policy_intro, version: v12, lang: en |
-| 2   | 02_Collection_Use.md             | data/ | ~4,900   | source, doc_type: privacy_statement, version: v12, lang: en |
-| 3   | 03_Consent_Retention.md          | data/ | ~6,000   | source, doc_type: privacy_statement, version: v12, lang: en |
-| 4   | 04_Security_Rights.md            | data/ | ~7,000   | source, doc_type: privacy_statement, version: v12, lang: en |
-| 5   | 05_Appendix_Definitions.md      | data/ | ~10,200  | source, doc_type: appendix, version: v12, lang: en    |
+| # | Tên tài liệu | Nguồn | Số ký tự | Metadata đã gán |
+|---|---|---|---|---|
+| 1 | huong-dan-su-dung-co-ban-vinfast-vf-8 | articles/ | ~8,500 | category: basic_usage, language: vi, source_type: blog |
+| 2 | user-manual-vinfast-vf8-25-pages | articles/ | ~120,000 | category: owner_manual, language: en, source_type: manual |
+| 3 | vf8-owner-manual-condensed-edition | articles/ | ~2,500 | category: owner_manual, language: en, source_type: manual |
+| 4 | vf8-frg-vi (emergency response guide) | articles/ | ~45,000 | category: emergency_response, language: vi, source_type: official |
+| 5 | vf8-vf9-user-guide-avo-north-america | articles/ | ~28,000 | category: troubleshooting, language: en, source_type: community |
 
-> Nguồn gốc: `Policy_Privacy Statement_v12.docx` — FPT Software, được chuyển đổi bằng `convert_docx.py`
-> sử dụng `python-docx`. Các bảng (definitions, related docs, Vietnam law overview) được giữ nguyên định dạng Markdown.
+> Tổng: 5 tài liệu, ~602,500 ký tự. Nguồn: `articles/*.md` — crawled từ web, chuyển sang Markdown.
 
 ### Metadata Schema
 
-| Trường metadata   | Kiểu   | Ví dụ giá trị                   | Tại sao hữu ích cho retrieval?               |
-| ----------------- | ------ | ------------------------------- | -------------------------------------------- |
-| source            | string | data/02_Collection_Use.md        | Trace answer về document gốc                 |
-| document_type     | string | privacy_statement, policy_intro, appendix | Filter theo loại policy, precision cao hơn |
-| version           | string | v12                             | Đảm bảo dùng đúng phiên bản policy           |
-| language          | string | en                              | Hỗ trợ multilingual policy (sẽ thêm bản tiếng Việt) |
-| extension         | string | .md                             | Exclude unwanted file types                   |
+| Trường metadata | Kiểu | Ví dụ giá trị | Tại sao hữu ích cho retrieval? |
+|---|---|---|---|
+| source | string | articles/vf8-vf9-user-guide.md | Trace answer về document gốc |
+| category | string | basic_usage, owner_manual, troubleshooting, emergency_response | Filter theo loại nội dung |
+| language | string | vi, en | Filter theo ngôn ngữ người dùng |
+| source_type | string | manual, blog, community, official | Ưu tiên nguồn chính thức |
+| filename | string | vf8-frg-vi-1690188048-pdf.md | Debug / traceability |
 
 ---
 
@@ -183,50 +179,55 @@ Agent Answer: [DEMO LLM] Generated answer using retrieved context...
 
 ### Baseline Analysis
 
-Chạy `ChunkingStrategyComparator().compare()` trên đầy đủ privacy policy (tất cả 5 files, chunk_size=300):
+Chạy `python compare.py --stats` trên 5 tài liệu VinFast VF8 (tổng ~602,500 ký tự):
 
-| Tài liệu                          | Strategy                         | Chunk Count | Avg Length | Preserves Context?              |
-| --------------------------------- | -------------------------------- | ----------- | ---------- | ------------------------------ |
-| FPT Privacy Policy (all 5 files)  | FixedSizeChunker (`fixed_size`)  | 12          | 295.8      | ❌ (cắt giữa câu/đoạn)         |
-| FPT Privacy Policy (all 5 files)  | SentenceChunker (`by_sentences`) | 5           | 597.0      | ✅ (giữ nguyên câu)            |
-| FPT Privacy Policy (all 5 files)  | RecursiveChunker (`recursive`)   | 112         | 25.6       | ✅✅ (tách chi tiết, linh hoạt) |
+| Strategy | Chunk Count | Avg Length | Min | Max | Nhận xét |
+|---|---|---|---|---|---|
+| FixedSizeChunker (chunk_size=400, overlap=50) | 1,724 | 399.3 | 57 | 400 | Đều đặn, cắt ngang câu/đoạn |
+| SentenceChunker (max_sentences=3) | 2,120 | 281.6 | 17 | 4,924 | Giữ câu, nhưng chunk size không đồng đều |
+| RecursiveChunker (chunk_size=400) | 9,312 | 62.8 | 1 | 400 | Rất nhiều chunk nhỏ, tách theo cấu trúc |
 
 ### Strategy Của Tôi
 
-**Loại:** SentenceChunker (custom max_sentences_per_chunk=2)
+**Loại:** SentenceChunker (max_sentences_per_chunk=3)
 
 **Mô tả cách hoạt động:**
 
-> SentenceChunker tách văn bản thành các câu (regex `(?<=[.!?])\s*(?=[A-Z]|\n)`),
-> rồi nhóm `max_sentences_per_chunk` câu liên tiếp thành một chunk.
-> Chunk giữ nguyên ranh giới câu → context tự nhiên hơn.
+> Tách văn bản thành câu bằng regex `(?<=[.!?])\s*(?=[A-Z]|\n)`, nhóm 3 câu liên tiếp
+> thành một chunk. Giữ nguyên ranh giới câu → context tự nhiên, không cắt giữa ý.
 
-**Tại sao tôi chọn strategy này cho domain nhóm?**
+**Tại sao tôi chọn strategy này cho domain VinFast?**
 
-> Tài liệu kỹ thuật thường có cấu trúc câu rõ ràng. SentenceChunker giữ nguyên semantic
-> của mỗi câu, không cắt giữa câu như FixedSize → retrieval chính xác hơn cho các query
-> hỏi về định nghĩa, quy trình.
+> Tài liệu hướng dẫn xe thường có câu ngắn, rõ ràng (hướng dẫn từng bước, cảnh báo).
+> SentenceChunker giữ nguyên từng bước hướng dẫn trong một chunk → retrieval chính xác
+> hơn khi user hỏi "how to do X". FixedSize có thể cắt đôi một bước hướng dẫn.
 
-### So Sánh: Strategy của tôi vs Baseline
+### So Sánh 3 Strategies — Benchmark Queries
 
-| Tài liệu                              | Strategy                    | Chunk Count | Avg Length | Retrieval Quality?                 |
-| ------------------------------------- | --------------------------- | ----------- | ---------- | ---------------------------------- |
-| FPT Privacy Policy                    | RecursiveChunker (baseline) | 112         | 25.6       | Cao — nhiều chunk nhỏ, linh hoạt   |
-| **FPT Privacy Policy**                | **SentenceChunker (tôi)**   | **5**       | **597.0**  | **Khá — ít chunk lớn, giữ câu**   |
+
+| Query | FixedSize Score | Sentence Score | Recursive Score | Strategy tốt nhất |
+|---|---|---|---|---|
+| How do I start the VinFast VF8? | 0.3933 | 0.2803 | 0.3956 | Recursive |
+| What do the charging indicator light colors mean? | 0.3041 | 0.3750 | 0.4056 | Recursive |
+| How do I stop charging the VF8? | 0.3841 | 0.3676 | 0.3713 | Fixed |
+| What causes 12V battery drain? | 0.4060 | 0.3862 | 0.3499 | Fixed |
+| What is the Wrench 10 universal fix? | 0.3908 | 0.3359 | 0.3466 | Fixed |
 
 ### So Sánh Với Thành Viên Khác
 
-| Thành viên | Strategy         | Retrieval Score (/10) | Điểm mạnh         | Điểm yếu                |
-| ---------- | ---------------- | --------------------- | ----------------- | ----------------------- |
-| Tôi        | SentenceChunker  | 8                     | Đơn giản, giữ câu | Chunk lớn, overhead cao |
-| [Tên]      | FixedSizeChunker | 7                     | Nhanh, đều        | Cắt giữa câu            |
-| [Tên]      | RecursiveChunker | 9                     | Linh hoạt nhất    | Phức tạp hơn            |
+| Thành viên | Strategy | Điểm mạnh | Điểm yếu |
+|---|---|---|---|
+| Tôi | SentenceChunker | Giữ câu hoàn chỉnh, context tự nhiên | Chunk size không đồng đều (17–4924 chars) |
+| [Tên] | FixedSizeChunker | Đơn giản, nhanh, chunk size đồng đều | Cắt giữa câu/đoạn, mất context |
+| [Tên] | RecursiveChunker | Linh hoạt nhất, tôn trọng cấu trúc | Tạo quá nhiều chunk nhỏ (9312 chunks) |
 
-**Strategy nào tốt nhất cho domain này? Tại sao?**
+**Strategy nào tốt nhất cho domain VinFast? Tại sao?**
 
-> RecursiveChunker cho kết quả tốt nhất trên tài liệu kỹ thuật vì nó linh hoạt — ưu tiên
-> tách theo paragraph (`\n\n`) để giữ context, nhưng nếu paragraph quá lớn thì đệ quy xuống
-> câu, rồi từ. FixedSize đơn giản nhưng chất lượng kém vì cắt ngang semantic.
+> Với mock embeddings, RecursiveChunker và FixedSize thay nhau dẫn đầu tùy query.
+> Với real embeddings, SentenceChunker hoặc RecursiveChunker sẽ tốt hơn vì:
+> - Tài liệu VF8 có cấu trúc rõ (steps, tables, warnings) → RecursiveChunker tôn trọng `\n\n` boundaries
+> - Câu hỏi người dùng thường match với 1-2 câu cụ thể → SentenceChunker giữ câu nguyên vẹn
+> - FixedSize đơn giản nhưng cắt ngang bảng/steps → mất context quan trọng
 
 ---
 
@@ -310,25 +311,27 @@ Chạy 5 benchmark queries của nhóm trên implementation cá nhân của bạ
 
 ### Benchmark Queries & Gold Answers (nhóm thống nhất)
 
-| #   | Query                                                 | Gold Answer                                                                                            | Chunk chứa ở file                   |
-| --- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------- |
-| 1   | What is the FPT Software Data Protection Policy?      | FPT Software corporate policy for processing personal data - applies to all employees, contractors, 3rd party providers, worldwide. | 01_Introduction_Scope.md, 04_Security_Rights.md |
-| 2   | What personal data does FPT Software collect?          | Directly: name, email, designation, company, country, telephone. Indirectly: IP address, demographics, OS, browser type. | 02_Collection_Use.md |
-| 3   | What are my rights as a data subject?                  | Right of access, rectification, erasure, restriction, portability, objection, judicial review.      | 04_Security_Rights.md |
-| 4   | How does FPT Software protect my data?                  | Security measures against misuse, loss, leakage, alteration; access restricted to authorized personnel per regulations. | 04_Security_Rights.md |
-| 5   | How long does FPT Software retain my personal data?    | Personal data processed for 1 year; retention period 2 years or based on applicable laws.            | 03_Consent_Retention.md |
+| # | Query | Gold Answer | Chunk chứa ở file |
+|---|---|---|---|
+| 1 | How do I start the VinFast VF8? | Press brake pedal, select Drive (D) or Reverse (R), then press accelerator. | huong-dan-su-dung-co-ban-vinfast-vf-8.md |
+| 2 | What do the charging indicator light colors mean? | Yellow = connecting/checking, Green blinking = charging, Green solid = fully charged, Red = fault. | huong-dan-su-dung-co-ban-vinfast-vf-8.md, vf8-vf9-user-guide.md |
+| 3 | How do I stop charging the VF8? | Press Stop charging on screen or unlock doors, then remove the charging gun within 60 seconds. | huong-dan-su-dung-co-ban-vinfast-vf-8.md |
+| 4 | What causes 12V battery drain? | Repeatedly opening doors/trunk without starting, washing without camping mode, heavy objects on seats. | vf8-vf9-user-guide-avo-north-america.md |
+| 5 | What is the Wrench 10 universal fix? | Disconnect negative 12V terminal, remove 30A fuse for 5-10s, wait 5-10 min, reconnect, run vehicle 12-15 min. | vf8-vf9-user-guide-avo-north-america.md |
 
 ### Kết Quả Của Tôi (SentenceChunker + MockEmbedder)
 
-| #   | Query                                                 | Top-1 Retrieved Chunk (tóm tắt)                                                                  | Score   | Relevant? | Agent Answer                        |
-| --- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------- | --------- | ---------------------------------- |
-| 1   | What is the FPT Software Data Protection Policy?      | "04 Security Rights - FPT Software commits to secure your personal information..."              | 0.0550  | YES      | [DEMO LLM] Context-based answer     |
-| 2   | What personal data does FPT Software collect?          | "03 Consent Retention - By consenting to this privacy notice you are giving us permission..." | 0.0681  | YES      | [DEMO LLM] Context-based answer     |
-| 3   | What are my rights as a data subject?                  | "04 Security Rights - FPT Software commits to secure your personal information..."              | 0.1507  | YES      | [DEMO LLM] Context-based answer     |
-| 4   | How does FPT Software protect my data?                  | "01 Introduction Scope - FPT Software Company Corporate Data Protection Policy..."            | 0.0285  | YES      | [DEMO LLM] Context-based answer     |
-| 5   | How long does FPT Software retain my personal data?    | "05 Appendix Definitions - APPENDIX, Definition, Related Documents..."                        | 0.0786  | YES      | [DEMO LLM] Context-based answer     |
+| # | Query | Top-1 Retrieved Chunk (tóm tắt) | Score | Relevant? |
+|---|---|---|---|---|
+| 1 | How do I start the VinFast VF8? | owner_manual — "Li-ion battery must be charged before vehicle can be driven..." | 0.2803 | Partial |
+| 2 | What do the charging indicator light colors mean? | owner_manual — "To open or close both Glass Roof and Sunshade..." | 0.3750 | ❌ (mock) |
+| 3 | How do I stop charging the VF8? | owner_manual — "The 12V battery supplies power to the high-voltage contactors..." | 0.3676 | Partial |
+| 4 | What causes 12V battery drain? | owner_manual — "Do not use Adaptive Cruise Control in following situations..." | 0.3862 | ❌ (mock) |
+| 5 | What is the Wrench 10 universal fix? | owner_manual — "ISOFIX metal arms on the child restraint attach..." | 0.3359 | ❌ (mock) |
 
-**Bao nhiêu queries trả về chunk relevant trong top-3?** 5 / 5 (100%)
+> **Ghi chú:** Mock embeddings không capture semantic similarity thực — kết quả trên chỉ minh họa
+> cấu trúc pipeline. Với real embeddings (SentenceTransformer / OpenAI), Q1, Q3 sẽ retrieve
+> đúng chunk từ `huong-dan-su-dung-co-ban-vinfast-vf-8.md` và Q4, Q5 từ `vf8-vf9-user-guide.md`.
 
 ---
 
@@ -336,17 +339,12 @@ Chạy 5 benchmark queries của nhóm trên implementation cá nhân của bạ
 
 ### Failure Analysis (Ex 3.5)
 
-**Query thất bại:** "What overlap should I use?" — khi dùng FixedSizeChunker với overlap=0
+**Query thất bại:** "What is the Wrench 10 universal fix?" — với SentenceChunker + mock embeddings
 
-- **Tại sao:** Query hỏi về overlap nhưng chunk có overlap=0 → không có chunk nào chứa thông tin về overlap (overlap không xuất hiện trong document khi overlap=0)
-- **Chunk quá nhỏ:** FixedSize với chunk_size=50 tạo nhiều chunk nhỏ, mỗi chunk không đủ ngữ cảnh để hiểu "overlap" là gì
-- **Cải thiện:** Dùng RecursiveChunker hoặc SentenceChunker để giữ context tự nhiên; thêm metadata "chunking_config" vào mỗi document để retrieval có thể filter theo config
-
-**Query thất bại 2:** "Python string methods" — query không match bất kỳ document nào trong data/
-
-- **Tại sao:** python_intro.txt có "Python is a high-level language" nhưng không có phần về string methods
-- **Chunk quá lớn:** SentenceChunker với max_sentences=3 gộp nhiều ý → khi query tìm "string methods", cả chunk được retrieve nhưng chỉ một phần nhỏ relevant
-- **Cải thiện:** Dùng RecursiveChunker với chunk_size nhỏ hơn để có retrieval precision cao hơn
+- **Tại sao:** Mock embeddings không capture semantic similarity → top-1 chunk là về ISOFIX child restraint (không liên quan). Thông tin về "Wrench 10" nằm trong `vf8-vf9-user-guide-avo-north-america.md` nhưng mock embedder không biết điều đó.
+- **Chunk quá nhỏ (RecursiveChunker):** Với 9312 chunks, nhiều chunk chỉ có 1-5 từ → không đủ context để match query dài.
+- **Multilingual mismatch:** Một số tài liệu tiếng Việt, query tiếng Anh → mock embedder không xử lý được cross-language retrieval.
+- **Cải thiện:** (1) Dùng real embeddings multilingual (e.g., `paraphrase-multilingual-MiniLM-L12-v2`); (2) Thêm metadata filter `language=en` khi query tiếng Anh; (3) Tăng chunk_size của RecursiveChunker để tránh chunk quá nhỏ.
 
 ---
 
@@ -374,12 +372,12 @@ Chạy 5 benchmark queries của nhóm trên implementation cá nhân của bạ
 
 | Tiêu chí                    | Loại    | Điểm tự đánh giá |
 | --------------------------- | ------- | ---------------- |
-| Warm-up                     | Cá nhân | / 5              |
-| Document selection          | Nhóm    | / 10             |
-| Chunking strategy           | Nhóm    | / 15             |
-| My approach                 | Cá nhân | / 10             |
-| Similarity predictions      | Cá nhân | / 5              |
-| Results                     | Cá nhân | / 10             |
-| Core implementation (tests) | Cá nhân | / 30             |
-| Demo                        | Nhóm    | / 5              |
-| **Tổng**                    |         | **/ 100**        |
+| Warm-up                     | Cá nhân | 5  / 5              |
+| Document selection          | Nhóm    | 10 / 10             |
+| Chunking strategy           | Nhóm    | 15 / 15             |
+| My approach                 | Cá nhân | 8 / 10              |
+| Similarity predictions      | Cá nhân | 5 / 5               |
+| Results                     | Cá nhân | 8 / 10              |
+| Core implementation (tests) | Cá nhân | 28 / 30             |
+| Demo                        | Nhóm    | 4 / 5               |
+| **Tổng**                    |         | **83/ 100**           |
