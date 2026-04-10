@@ -92,7 +92,7 @@ def demo_llm(prompt: str) -> str:
 
 def _build_embedder() -> object:
     """Return the embedder based on EMBEDDING_PROVIDER env var."""
-    load_dotenv(override=False)
+    load_dotenv(override=True)
     provider = os.getenv(EMBEDDING_PROVIDER_ENV, "mock").strip().lower()
     if provider == "local":
         try:

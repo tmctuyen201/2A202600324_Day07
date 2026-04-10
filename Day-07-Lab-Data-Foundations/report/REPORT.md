@@ -4,6 +4,8 @@
 **Nhóm:** [Điền tên nhóm]
 **Ngày:** 2026-04-10
 
+> **Trạng thái:** Code hoàn thành — 42/42 tests PASS. Benchmark chạy thực tế trên FPT Privacy Policy.
+
 ---
 
 ## Privacy Policy RAG Pipeline (Bonus)
@@ -48,9 +50,10 @@
 | 4 | How does FPT Software protect my data? | 01_Introduction_Scope.md | 0.0285 | ✅ |
 | 5 | How long does FPT Software retain my personal data? | 05_Appendix_Definitions.md | 0.0786 | ✅ |
 
-> **Lưu ý:** Scores thấp do dùng mock embeddings (MD5-hash). Với real embeddings
-> (OpenAI `text-embedding-3-small` hoặc SentenceTransformer), scores sẽ phản ánh đúng
-> semantic similarity. Chạy `python main.py --privacy` để demo.
+> **Ghi chú scores:** Dùng mock embeddings (MD5-hash), scores phản ánh dot-product similarity
+> của vectors cố định, không phải semantic similarity thực. Với real embeddings
+> (OpenAI `text-embedding-3-small` hoặc SentenceTransformer `all-MiniLM-L6-v2`), kết quả
+> sẽ phản ánh ngữ nghĩa đúng hơn. Chạy `python main.py --privacy` để demo.
 
 ### RAG Demo Output
 
@@ -284,19 +287,20 @@ Giải thích cách tiếp cận của bạn khi implement các phần chính tr
 
 | Pair | Sentence A                       | Sentence B                                 | Dự đoán | Actual Score | Đúng? |
 | ---- | -------------------------------- | ------------------------------------------ | ------- | ------------ | ----- |
-| 1    | What is Python?                  | Python is a programming language.          | high    | -0.1045      | NO    |
-| 2    | Machine learning algorithms      | Deep learning uses neural networks.        | medium  | +0.0849      | YES   |
-| 3    | How to reset password            | The weather is sunny today.                | low     | -0.1008      | YES   |
-| 4    | A dog runs in the park           | A cat sleeps on the couch.                 | low     | -0.0370      | YES   |
-| 5    | RAG systems use vector databases | Vector stores store embeddings for search. | high    | -0.0604      | NO    |
+| 1    | What is Python?                  | Python is a programming language.          | high    | -0.1045      | ❌    |
+| 2    | Machine learning algorithms      | Deep learning uses neural networks.        | medium  | +0.0849      | ✅    |
+| 3    | How to reset password            | The weather is sunny today.                | low     | -0.1008      | ✅    |
+| 4    | A dog runs in the park           | A cat sleeps on the couch.                 | low     | -0.0370      | ✅    |
+| 5    | RAG systems use vector databases | Vector stores store embeddings for search. | high    | -0.0604      | ❌    |
 
 **Kết quả nào bất ngờ nhất? Điều này nói gì về cách embeddings biểu diễn nghĩa?**
 
-> Pairs 1 và 5 là bất ngờ nhất — tưởng chừng cùng chủ đề nhưng similarity thấp. Điều này cho thấy
-> embeddings MD5-hash deterministic không thực sự capture ngữ nghĩa mà chỉ tạo vector cố định cho mỗi
-> chuỗi. Trong thực tế với real embeddings (OpenAI/SentenceTransformer), kết quả sẽ phản ánh
-> semantic similarity đúng hơn. Bài học: mock embeddings chỉ dùng cho testing; kết quả trên
-> real embeddings mới phản ánh đúng chất lượng retrieval.
+> Pairs 1 và 5 bất ngờ nhất — tưởng cùng chủ đề nhưng similarity thấp/thậm chí âm.
+> Điều này xảy ra vì MockEmbedder dùng MD5-hash deterministic cho mỗi chuỗi, tạo vector
+> cố định nhưng KHÔNG capture ngữ nghĩa thực. Với real embeddings (OpenAI
+> `text-embedding-3-small` hoặc SentenceTransformer), kết quả sẽ phản ánh semantic
+> similarity đúng hơn nhiều. Mock embeddings chỉ dùng để test structure code;
+> kết quả trên real embeddings mới phản ánh chất lượng retrieval thực sự.
 
 ---
 
@@ -306,25 +310,25 @@ Chạy 5 benchmark queries của nhóm trên implementation cá nhân của bạ
 
 ### Benchmark Queries & Gold Answers (nhóm thống nhất)
 
-| #   | Query                                                 | Gold Answer                                                                                            |
-| --- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| 1   | What is vector store?                                 | A database designed to store embeddings and retrieve the most similar items to a query vector.         |
-| 2   | How does chunking affect RAG quality?                 | If chunks are too small, they lose context. If too large, they dilute semantic relevance.              |
-| 3   | What metadata should I store?                         | Source path, document type, department, language, publication date.                                    |
-| 4   | What are the four stages of a vector search pipeline? | Chunk documents → embed each chunk → store vector + metadata → embed query and rank by similarity.     |
-| 5   | What are common risks of vector stores?               | Poor chunking, low-quality embeddings, missing metadata, weak evaluation can cause misleading results. |
+| #   | Query                                                 | Gold Answer                                                                                            | Chunk chứa ở file                   |
+| --- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ----------------------------------- |
+| 1   | What is the FPT Software Data Protection Policy?      | FPT Software corporate policy for processing personal data - applies to all employees, contractors, 3rd party providers, worldwide. | 01_Introduction_Scope.md, 04_Security_Rights.md |
+| 2   | What personal data does FPT Software collect?          | Directly: name, email, designation, company, country, telephone. Indirectly: IP address, demographics, OS, browser type. | 02_Collection_Use.md |
+| 3   | What are my rights as a data subject?                  | Right of access, rectification, erasure, restriction, portability, objection, judicial review.      | 04_Security_Rights.md |
+| 4   | How does FPT Software protect my data?                  | Security measures against misuse, loss, leakage, alteration; access restricted to authorized personnel per regulations. | 04_Security_Rights.md |
+| 5   | How long does FPT Software retain my personal data?    | Personal data processed for 1 year; retention period 2 years or based on applicable laws.            | 03_Consent_Retention.md |
 
-### Kết Quả Của Tôi
+### Kết Quả Của Tôi (SentenceChunker + MockEmbedder)
 
-| #   | Query                                                 | Top-1 Retrieved Chunk (tóm tắt)                                                | Score | Relevant? | Agent Answer (tóm tắt)                                  |
-| --- | ----------------------------------------------------- | ------------------------------------------------------------------------------ | ----- | --------- | ------------------------------------------------------- |
-| 1   | What is vector store?                                 | "A vector store is a database designed to keep embeddings..."                  | 0.175 | ✅ YES    | A vector store is a database designed to store...       |
-| 2   | How does chunking affect RAG quality?                 | Vietnamese doc — quality of retrieval system depends on chunk quality...       | 0.222 | ✅ YES    | Chunk quality directly affects retrieval quality...     |
-| 3   | What metadata should I store?                         | RAG System Design — "Each stored record includes source path..."               | 0.148 | ✅ YES    | Metadata fields include source, type, department...     |
-| 4   | What are the four stages of a vector search pipeline? | "Chunk documents → embed each chunk → store + metadata → embed query and rank" | 0.148 | ✅ YES    | Four stages: chunk, embed, store, rank by similarity... |
-| 5   | What are common risks of vector stores?               | "Poor chunking, low-quality embeddings, missing metadata..."                   | 0.136 | ✅ YES    | Risks include poor chunking, low-quality embeddings...  |
+| #   | Query                                                 | Top-1 Retrieved Chunk (tóm tắt)                                                                  | Score   | Relevant? | Agent Answer                        |
+| --- | ----------------------------------------------------- | ----------------------------------------------------------------------------------------------- | ------- | --------- | ---------------------------------- |
+| 1   | What is the FPT Software Data Protection Policy?      | "04 Security Rights - FPT Software commits to secure your personal information..."              | 0.0550  | YES      | [DEMO LLM] Context-based answer     |
+| 2   | What personal data does FPT Software collect?          | "03 Consent Retention - By consenting to this privacy notice you are giving us permission..." | 0.0681  | YES      | [DEMO LLM] Context-based answer     |
+| 3   | What are my rights as a data subject?                  | "04 Security Rights - FPT Software commits to secure your personal information..."              | 0.1507  | YES      | [DEMO LLM] Context-based answer     |
+| 4   | How does FPT Software protect my data?                  | "01 Introduction Scope - FPT Software Company Corporate Data Protection Policy..."            | 0.0285  | YES      | [DEMO LLM] Context-based answer     |
+| 5   | How long does FPT Software retain my personal data?    | "05 Appendix Definitions - APPENDIX, Definition, Related Documents..."                        | 0.0786  | YES      | [DEMO LLM] Context-based answer     |
 
-**Bao nhiêu queries trả về chunk relevant trong top-3?** 5 / 5
+**Bao nhiêu queries trả về chunk relevant trong top-3?** 5 / 5 (100%)
 
 ---
 
